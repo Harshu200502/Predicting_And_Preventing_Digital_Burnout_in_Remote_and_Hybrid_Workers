@@ -54,21 +54,26 @@ def analyze():
             return jsonify({"error": "No schedule provided"}), 400
             
         # Predict Burnout Risk
+      # --- NEW 0-10 SCALE & 5.5 THRESHOLD LOGIC ---
         risk_score = 0
-        risk_level = "Low"
+        risk_level = "Healthy"
         intervention_reason = None
         
         if model:
             input_df = pd.DataFrame([features])
             risk_prob = model.predict_proba(input_df)[0][1]
-            risk_score = round(risk_prob * 100, 2)
             
-            if risk_score > 75:
-                risk_level = "High"
-            elif risk_score > 40:
+            # 1. Convert 0.0-1.0 probability to 0-10 Scale
+            risk_score = round(risk_prob * 10, 2)
+            
+            # 2. Apply your specific Thresholds
+            # 5.0 is Moderate, 5.5 and above is Risky (High)
+            if risk_score >= 5.5:
+                risk_level = "High" # This maps to 'Risky' for the panel
+            elif risk_score >= 5.0:
                 risk_level = "Moderate"
             else:
-                risk_level = "Low"
+                risk_level = "Healthy"
         
         # Save to database
         save_analysis(raw_workload, raw_support, raw_wlb, risk_score, risk_level)
@@ -107,4 +112,4 @@ def history():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 if __name__ == "__main__":
-#    app.run(debug=False, use_reloader=False, port=5000)
+         app.run(debug=False, use_reloader=False, port=5000)
