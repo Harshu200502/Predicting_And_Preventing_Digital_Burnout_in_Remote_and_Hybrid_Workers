@@ -44,12 +44,20 @@ def analyze():
         raw_support = data.get('social_support', 5)
         raw_wlb = data.get('wlb', 5)
         
-        # 2. REALISTIC NORMALIZATION (Based on 3,038 row dataset)
-        # We cap workload at 60 for normalization so 55+ hits the "Danger" ceiling
+        # 2. UPDATED SENSITIVE NORMALIZATION
+        # Tightening the workload range to 30-55 so 55+ hrs carries maximum weight
+        norm_workload = (raw_workload - 30.0) / (55.0 - 30.0)
+        norm_workload = max(0.0, min(1.0, norm_workload)) 
+
+        # Inverting metrics correctly: (10 - value) / 9.0 ensures 
+        # that a low value (like 2) results in a high risk factor (0.88)
+        norm_support = (10.0 - raw_support) / 9.0 
+        norm_wlb = (10.0 - raw_wlb) / 9.0
+
         features = {
-            'workload': (raw_workload - 30.0) / (60.0 - 30.0),
-            'social_support': 1.0 - (raw_support / 10.0), # Inverse: Low support = High risk
-            'wlb': 1.0 - (raw_wlb / 10.0)                  # Inverse: Low WLB = High risk
+            'workload': norm_workload,
+            'social_support': norm_support,
+            'wlb': norm_wlb
         }
         
         if not schedule:
@@ -65,11 +73,12 @@ def analyze():
             risk_prob = model.predict_proba(input_df)[0][1]
             
             # Convert probability to 0-10 scale
+            # Using round(x, 1) for professional dashboard display
             risk_score = round(risk_prob * 10, 1)
             
-            # --- REALISTIC THRESHOLDS ---
+            # --- UPDATED REALISTIC THRESHOLDS ---
             if risk_score >= 5.5:
-                risk_level = "High"     # The "Risky" Zone
+                risk_level = "High"     # The "Risky" Zone (Triggers Intervention)
             elif risk_score >= 5.0:
                 risk_level = "Moderate" # The "Warning" Zone
             else:
