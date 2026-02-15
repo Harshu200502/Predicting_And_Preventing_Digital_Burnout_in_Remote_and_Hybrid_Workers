@@ -39,22 +39,23 @@ def analyze():
         data = request.json
         schedule = data.get('schedule', [])
         
-        # New 3-feature structure from real dataset
+        # 1. RAW INPUTS
         raw_workload = data.get('workload', 45)
         raw_support = data.get('social_support', 5)
         raw_wlb = data.get('wlb', 5)
         
+        # 2. REALISTIC NORMALIZATION (Based on 3,038 row dataset)
+        # We cap workload at 60 for normalization so 55+ hits the "Danger" ceiling
         features = {
-            'workload': (raw_workload - 30.0) / (59.0 - 30.0),
-            'social_support': (raw_support - 1.0) / (9.99 - 1.0),
-            'wlb': (raw_wlb - 1.0) / (10.0 - 1.0)
+            'workload': (raw_workload - 30.0) / (60.0 - 30.0),
+            'social_support': 1.0 - (raw_support / 10.0), # Inverse: Low support = High risk
+            'wlb': 1.0 - (raw_wlb / 10.0)                  # Inverse: Low WLB = High risk
         }
         
         if not schedule:
             return jsonify({"error": "No schedule provided"}), 400
             
-        # Predict Burnout Risk
-      # --- NEW 0-10 SCALE & 5.5 THRESHOLD LOGIC ---
+        # 3. PREDICT & SCALE (0-10)
         risk_score = 0
         risk_level = "Healthy"
         intervention_reason = None
@@ -63,24 +64,24 @@ def analyze():
             input_df = pd.DataFrame([features])
             risk_prob = model.predict_proba(input_df)[0][1]
             
-            # 1. Convert 0.0-1.0 probability to 0-10 Scale
-            risk_score = round(risk_prob * 10, 2)
+            # Convert probability to 0-10 scale
+            risk_score = round(risk_prob * 10, 1)
             
-            # 2. Apply your specific Thresholds
-            # 5.0 is Moderate, 5.5 and above is Risky (High)
+            # --- REALISTIC THRESHOLDS ---
             if risk_score >= 5.5:
-                risk_level = "High" # This maps to 'Risky' for the panel
+                risk_level = "High"     # The "Risky" Zone
             elif risk_score >= 5.0:
-                risk_level = "Moderate"
+                risk_level = "Moderate" # The "Warning" Zone
             else:
                 risk_level = "Healthy"
         
-        # Save to database
+        # 4. SAVE & INTERVENE
         save_analysis(raw_workload, raw_support, raw_wlb, risk_score, risk_level)
         
-        # Inject context-aware interventions if risk is Moderate or High
         modified_schedule = schedule
         optimization_triggered = False
+        
+        # Trigger optimization for Moderate (5.0) and High (5.5+)
         if risk_level in ["Moderate", "High"]:
             modified_schedule, intervention_reason = analyze_schedule(schedule, features)
             optimization_triggered = True
