@@ -106,6 +106,7 @@ def analyze():
         if not data: return jsonify({"error": "No data received"}), 400
         schedule = data.get('schedule', [])
         
+<<<<<<< HEAD
         try:
             raw_hours = float(data.get('workload', 8))
             raw_support = float(data.get('social_support', 50))
@@ -133,6 +134,63 @@ def analyze():
         modified_schedule, intervention_reason = analyze_schedule(schedule, features_dict)
         
         save_analysis(raw_hours, raw_support, raw_wlb, risk_score, risk_level)
+=======
+        # 1. RAW INPUTS
+        raw_workload = data.get('workload', 45)
+        raw_support = data.get('social_support', 5)
+        raw_wlb = data.get('wlb', 5)
+        
+        # 2. UPDATED SENSITIVE NORMALIZATION
+        # Tightening the workload range to 30-55 so 55+ hrs carries maximum weight
+        norm_workload = (raw_workload - 30.0) / (55.0 - 30.0)
+        norm_workload = max(0.0, min(1.0, norm_workload)) 
+
+        # Inverting metrics correctly: (10 - value) / 9.0 ensures 
+        # that a low value (like 2) results in a high risk factor (0.88)
+        norm_support = (10.0 - raw_support) / 9.0 
+        norm_wlb = (10.0 - raw_wlb) / 9.0
+
+        features = {
+            'workload': norm_workload,
+            'social_support': norm_support,
+            'wlb': norm_wlb
+        }
+        
+        if not schedule:
+            return jsonify({"error": "No schedule provided"}), 400
+            
+        # 3. PREDICT & SCALE (0-10)
+        risk_score = 0
+        risk_level = "Healthy"
+        intervention_reason = None
+        
+        if model:
+            input_df = pd.DataFrame([features])
+            risk_prob = model.predict_proba(input_df)[0][1]
+            
+            # Convert probability to 0-10 scale
+            # Using round(x, 1) for professional dashboard display
+            risk_score = round(risk_prob * 10, 1)
+            
+            # --- UPDATED REALISTIC THRESHOLDS ---
+            if risk_score >= 5.5:
+                risk_level = "High"     # The "Risky" Zone (Triggers Intervention)
+            elif risk_score >= 5.0:
+                risk_level = "Moderate" # The "Warning" Zone
+            else:
+                risk_level = "Healthy"
+        
+        # 4. SAVE & INTERVENE
+        save_analysis(raw_workload, raw_support, raw_wlb, risk_score, risk_level)
+        
+        modified_schedule = schedule
+        optimization_triggered = False
+        
+        # Trigger optimization for Moderate (5.0) and High (5.5+)
+        if risk_level in ["Moderate", "High"]:
+            modified_schedule, intervention_reason = analyze_schedule(schedule, features)
+            optimization_triggered = True
+>>>>>>> 9545ea5fd2bdd7f76a55ac2a3695d22f21c89b31
             
         return jsonify({
             "original": schedule, "modified": modified_schedule,
@@ -147,9 +205,20 @@ def analyze():
 
 @app.route('/api/history', methods=['GET'])
 def history():
+<<<<<<< HEAD
     try: return jsonify(get_history(7)), 200
     except Exception as e: return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
 
+=======
+    try:
+        days = request.args.get('days', 7, type=int)
+        data = get_history(days)
+        return jsonify(data), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+if __name__ == "__main__":
+    app.run(debug=False, use_reloader=False, port=5000)
+>>>>>>> 9545ea5fd2bdd7f76a55ac2a3695d22f21c89b31
