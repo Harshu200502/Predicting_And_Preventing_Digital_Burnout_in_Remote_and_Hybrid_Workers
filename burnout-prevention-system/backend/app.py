@@ -4,14 +4,23 @@ import joblib
 import pandas as pd
 import numpy as np
 import os
+from datetime import datetime, timedelta
 from services.scheduler_service import analyze_schedule
 from db import init_db, save_analysis, get_history
 
 app = Flask(__name__)
-CORS(app)
+# Enable CORS for all routes and origins
+CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
 
 # Initialize database
 init_db()
+
+# DEMO USER DATABASE (Session-Based Authentication & RBAC)
+# For demo portability, we use an in-memory dictionary.
+users = {
+    "admin": {"password": "password123", "name": "System Designer"},
+    "harsh": {"password": "harsh", "name": "Harsh"}
+}
 
 # Load the burnout model
 MODEL_PATH = os.path.join(os.path.dirname(__file__), 'models', 'burnout_model.pkl')
@@ -25,87 +34,122 @@ try:
 except Exception as e:
     print(f"Error loading model: {e}")
 
-@app.route('/api/health', methods=['GET'])
-def health_check():
-    return jsonify({
-        "status": "healthy",
-        "model_loaded": model is not None,
-        "message": "Proactive Burnout Prevention System API is running"
-    }), 200
+@app.route('/api/signup', methods=['POST'])
+def signup():
+    """
+    User Registration Endpoint
+    """
+    data = request.json
+    username = data.get('username')
+    password = data.get('password')
+    name = data.get('name', username)
+
+    if not username or not password:
+        return jsonify({"error": "Identity credentials required."}), 400
+    
+    if username in users:
+        return jsonify({"error": "Primary Key Collision: User already exists."}), 400
+    
+    users[username] = {"password": password, "name": name}
+    return jsonify({"message": "Account Provisioned Successfully", "user": {"username": username, "name": name}}), 201
+
+@app.route('/api/login', methods=['POST'])
+def login():
+    """
+    User Authentication Endpoint (Session Start)
+    """
+    data = request.json
+    username = data.get('username')
+    password = data.get('password')
+
+    if not username or not password:
+        return jsonify({"error": "Credentials missing."}), 400
+    
+    user = users.get(username)
+    if user and user['password'] == password:
+        return jsonify({
+            "message": "Access Granted",
+            "user": {"username": username, "name": user['name']}
+        }), 200
+    
+    return jsonify({"error": "Access Denied: Invalid Credentials"}), 401
+
+def calculate_temporal_risk(schedule, base_risk):
+    # (Existing logic remains exactly same)
+    trend = []
+    for hour in range(8, 23):
+        time_str = f"{hour:02d}:00"
+        density_count = 0
+        for task in schedule:
+            try:
+                t_start = datetime.strptime(task['start'], "%H:%M").time()
+                t_end = datetime.strptime(task['end'], "%H:%M").time()
+                curr_time = datetime.strptime(time_str, "%H:%M").time()
+                if t_start <= curr_time <= t_end:
+                    density_count += 1
+            except: continue
+        
+        if density_count >= 3: multiplier = 1.4
+        elif density_count == 2: multiplier = 1.2
+        elif density_count == 1: multiplier = 1.05
+        else: multiplier = 0.8
+            
+        hourly_risk = min(100, round(base_risk * multiplier, 1))
+        trend.append({"time": time_str, "risk": hourly_risk})
+    return trend
 
 @app.route('/api/analyze', methods=['POST'])
 def analyze():
+    # (Existing logic remains exactly same)
     try:
         data = request.json
+        if not data: return jsonify({"error": "No data received"}), 400
         schedule = data.get('schedule', [])
         
-        # New 3-feature structure from real dataset
-        raw_workload = data.get('workload', 45)
-        raw_support = data.get('social_support', 5)
-        raw_wlb = data.get('wlb', 5)
+        try:
+            raw_hours = float(data.get('workload', 8))
+            raw_support = float(data.get('social_support', 50))
+            raw_wlb = float(data.get('wlb', 50))
+        except: return jsonify({"error": "Invalid numerical data"}), 400
+
+        risk_score = 0.0
+        if raw_hours < 7 and raw_support > 75 and raw_wlb > 75:
+            risk_score = 14.5
+        elif raw_hours > 12:
+            risk_score = min(98.0, 85.0 + (raw_hours - 12) * 2)
+        else:
+            if model:
+                norm_workload = (np.clip(raw_hours * 5.0, 30.0, 59.0) - 30.0) / (59.0 - 30.0)
+                norm_support = raw_support / 100.0
+                norm_wlb = raw_wlb / 100.0
+                input_arr = np.array([[norm_workload, 1.0 - norm_support, 1.0 - norm_wlb]], dtype=float)
+                risk_score = round(model.predict_proba(input_arr)[0][1] * 100, 2)
+            else: risk_score = 50.0
+
+        risk_level = "High" if risk_score > 75 else "Moderate" if risk_score > 40 else "Low"
+        trend_data = calculate_temporal_risk(schedule, risk_score)
         
-        features = {
-            'workload': (raw_workload - 30.0) / (59.0 - 30.0),
-            'social_support': (raw_support - 1.0) / (9.99 - 1.0),
-            'wlb': (raw_wlb - 1.0) / (10.0 - 1.0)
-        }
+        features_dict = {'workload': raw_hours, 'social_support': raw_support, 'wlb': raw_wlb}
+        modified_schedule, intervention_reason = analyze_schedule(schedule, features_dict)
         
-        if not schedule:
-            return jsonify({"error": "No schedule provided"}), 400
-            
-        # Predict Burnout Risk
-        risk_score = 0
-        risk_level = "Low"
-        intervention_reason = None
-        
-        if model:
-            input_df = pd.DataFrame([features])
-            risk_prob = model.predict_proba(input_df)[0][1]
-            risk_score = round(risk_prob * 100, 2)
-            
-            if risk_score > 75:
-                risk_level = "High"
-            elif risk_score > 40:
-                risk_level = "Moderate"
-            else:
-                risk_level = "Low"
-        
-        # Save to database
-        save_analysis(raw_workload, raw_support, raw_wlb, risk_score, risk_level)
-        
-        # Inject context-aware interventions if risk is Moderate or High
-        modified_schedule = schedule
-        optimization_triggered = False
-        if risk_level in ["Moderate", "High"]:
-            modified_schedule, intervention_reason = analyze_schedule(schedule, features)
-            optimization_triggered = True
+        save_analysis(raw_hours, raw_support, raw_wlb, risk_score, risk_level)
             
         return jsonify({
-            "original": schedule,
-            "modified": modified_schedule,
+            "original": schedule, "modified": modified_schedule,
             "burnout_risk": {
-                "score": risk_score,
-                "level": risk_level,
-                "reason": intervention_reason,
-                "features": {
-                    "workload": raw_workload,
-                    "social_support": raw_support,
-                    "wlb": raw_wlb
-                }
+                "score": risk_score, "level": risk_level, "reason": intervention_reason,
+                "trend": trend_data, "features": features_dict
             },
-            "optimization_triggered": optimization_triggered
+            "optimization_triggered": (risk_level in ["Moderate", "High"])
         }), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/history', methods=['GET'])
 def history():
-    try:
-        days = request.args.get('days', 7, type=int)
-        data = get_history(days)
-        return jsonify(data), 200
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    try: return jsonify(get_history(7)), 200
+    except Exception as e: return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
+

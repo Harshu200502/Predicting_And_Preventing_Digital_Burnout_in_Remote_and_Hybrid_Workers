@@ -23,9 +23,9 @@ def analyze_schedule(schedule_data, features):
         return [], "No schedule provided"
 
     # Determine primary risk driver and intervention category
-    workload = features.get('workload', 0.5)
-    social_support = features.get('social_support', 0.5)
-    wlb = features.get('wlb', 0.5)
+    workload = features.get('workload', 8) / 14.0 # Normalize to 0-1
+    social_support = features.get('social_support', 50) / 100.0
+    wlb = features.get('wlb', 50) / 100.0
 
     # 1. Check for Trend Escalation (3 consecutive Moderate/High)
     recent_risks = get_recent_risk_levels(3)
@@ -33,16 +33,16 @@ def analyze_schedule(schedule_data, features):
 
     if is_trend_critical:
         category = 'escalated'
-        reason = "CRITICAL: Moderate/High risk sustained for 3 sessions. Escalating to recovery leave suggestion."
+        reason = "CRITICAL TREND: Persistent high-risk state detected across multiple sessions."
     elif workload > 0.7:
         category = 'physical'
-        reason = "Selected due to high workload intensity (>70%)"
+        reason = "DYNAMIC INTERVENTION: Scaling physical recovery due to high intensity workload."
     elif social_support < 0.4:
         category = 'social'
-        reason = "Selected due to low social support baseline (<40%)"
+        reason = "CONTEXTUAL SYNC: Prioritizing social connectivity to counter isolation risk."
     else:
         category = 'recovery'
-        reason = "Default recovery protocol to maintain WLB energy"
+        reason = "PROACTIVE BALANCE: Routine energy preservation protocol."
 
     interventions = INTERVENTION_LIBRARY[category]
     
@@ -51,33 +51,46 @@ def analyze_schedule(schedule_data, features):
     
     modified_schedule = []
     
+    # ITERATIVE INTERVENTION MAPPING (SCALES TO ANY N TASKS)
     for i in range(len(sorted_schedule)):
         current_event = sorted_schedule[i]
         modified_schedule.append(current_event)
         
+        # If there's a next task, check for a gap
         if i < len(sorted_schedule) - 1:
             next_event = sorted_schedule[i+1]
             
-            # Parse times
-            current_end = datetime.strptime(current_event['end'], "%H:%M")
-            next_start = datetime.strptime(next_event['start'], "%H:%M")
-            
-            gap = next_start - current_end
-            
-            # If gap is 15 minutes or more, inject intervention
-            if gap >= timedelta(minutes=15):
-                # Put a 10-minute intervention in the middle of the gap
-                duration = 10
-                exercise_start = current_end + (gap - timedelta(minutes=duration)) / 2
-                exercise_end = exercise_start + timedelta(minutes=duration)
+            try:
+                current_end = datetime.strptime(current_event['end'], "%H:%M")
+                next_start = datetime.strptime(next_event['start'], "%H:%M")
                 
-                selected_task = interventions[0] if len(interventions) == 1 else interventions[i % len(interventions)]
+                gap = next_start - current_end
                 
-                modified_schedule.append({
-                    'title': f"{selected_task} (AI Suggestion)",
-                    'start': exercise_start.strftime("%H:%M"),
-                    'end': exercise_end.strftime("%H:%M"),
-                    'type': 'prevention'
-                })
+                # SENSITIVITY ADJUSTMENT:
+                # If workload is high (>0.6), we trigger interventions for gaps as small as 5 mins
+                # Otherwise, stick to 15 mins.
+                threshold = 5 if workload > 0.6 else 15
+                
+                if gap >= timedelta(minutes=threshold):
+                    # Inject intervention
+                    duration = min(15, int(gap.total_seconds() / 120)) # Max 15 mins, or half the gap
+                    if duration < 5: duration = 5 # Min 5 mins
+                    
+                    exercise_start = current_end + (gap - timedelta(minutes=duration)) / 2
+                    exercise_end = exercise_start + timedelta(minutes=duration)
+                    
+                    # Cycle through available interventions to ensure diversity
+                    selected_task = interventions[i % len(interventions)]
+                    
+                    modified_schedule.append({
+                        'title': f"{selected_task} (AI Exercise)",
+                        'start': exercise_start.strftime("%H:%M"),
+                        'end': exercise_end.strftime("%H:%M"),
+                        'type': 'prevention'
+                    })
+            except Exception as e:
+                print(f"Intervention skip on task {i}: {e}")
+                continue
                 
     return modified_schedule, reason
+
