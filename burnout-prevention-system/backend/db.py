@@ -1,12 +1,17 @@
-import sqlite3
 import os
+import sqlite3
 from datetime import datetime, timedelta
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'burnout.db')
+# --- RELATIONAL DATABASE ENGINE (v6.8) ---
+# Self-initializing SQLite registry with absolute path guards.
+DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), 'users.db'))
 
 def init_db():
+    print(f"[DB] Initializing registry at: {DB_PATH}")
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    
+    # OPERATIONAL ANALYSIS LOG
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS analysis_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,6 +25,7 @@ def init_db():
     ''')
     conn.commit()
     conn.close()
+
 
 def save_analysis(workload, social_support, wlb, risk_score, risk_level):
     conn = sqlite3.connect(DB_PATH)

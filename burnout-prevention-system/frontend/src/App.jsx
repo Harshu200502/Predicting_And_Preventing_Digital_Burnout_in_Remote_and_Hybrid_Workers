@@ -7,7 +7,6 @@ import './App.css';
  * PROACTIVE BURNOUT PREVENTION SYSTEM (B.P.S) v5.0
  * 
  * CORE ARCHITECTURE:
- * - Session-Based Authentication (Gatekeeper)
  * - Hierarchical Temporal Routing (Home Hub)
  * - Logic-Guarded Analysis Engine
  */
@@ -16,13 +15,7 @@ const BACKEND_URL = 'http://localhost:5000';
 const headers = { 'Content-Type': 'application/json' };
 
 function App() {
-    // AUTHENTICATION STATE
-    const [user, setUser] = useState(null); // {username, name}
-    const [authMode, setAuthMode] = useState('login'); // login | signup
-    const [authForm, setAuthForm] = useState({ username: '', password: '', name: '' });
-    const [authError, setAuthError] = useState(null);
-
-    // HIERARCHICAL ROUTER
+    // APP STATE
     const [view, setView] = useState('home');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -60,42 +53,6 @@ function App() {
         workload: { min: 4, max: 14, step: 0.5, label: "Work Hours" },
         social_support: { min: 0, max: 100, step: 1, label: "Support Level" },
         wlb: { min: 0, max: 100, step: 1, label: "Life Balance" }
-    };
-
-    // --- AUTHENTICATION LOGIC ---
-    const handleAuthInput = (e) => setAuthForm({ ...authForm, [e.target.name]: e.target.value });
-
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setAuthError(null);
-        try {
-            const res = await axios.post(`${BACKEND_URL}/api/login`, {
-                username: authForm.username,
-                password: authForm.password
-            });
-            setUser(res.data.user);
-            setView('home');
-        } catch (err) {
-            setAuthError(err.response?.data?.error || "Credentials invalid.");
-        }
-    };
-
-    const handleSignup = async (e) => {
-        e.preventDefault();
-        setAuthError(null);
-        try {
-            const res = await axios.post(`${BACKEND_URL}/api/signup`, authForm);
-            setUser(res.data.user);
-            setView('home');
-        } catch (err) {
-            setAuthError(err.response?.data?.error || "Provisioning failed.");
-        }
-    };
-
-    const handleLogout = () => {
-        setUser(null);
-        setView('home');
-        setAuthForm({ username: '', password: '', name: '' });
     };
 
     // --- CORE ENGINE SYNC ---
@@ -160,45 +117,6 @@ function App() {
         return '#60a5fa';
     };
 
-    // --- RENDER GATEKEEPER ---
-    if (!user) {
-        return (
-            <div className="system-shell">
-                <div className="slate-depth-backdrop"></div>
-                <div className="auth-gatekeeper-view">
-                    <header className="auth-header">
-                        <div className="meta-bracket">
-                            <span className="id-node">B.P.S GATEKEEPER v5.0</span>
-                            <span className="live-status">SECURITY ACTIVE</span>
-                        </div>
-                        <h1 className="hero-tagline-massive">Identity Validation</h1>
-                    </header>
-
-                    <div className="auth-card">
-                        <div className="auth-tabs">
-                            <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>LOGIN</button>
-                            <button className={authMode === 'signup' ? 'active' : ''} onClick={() => setAuthMode('signup')}>SIGNUP</button>
-                        </div>
-
-                        <form className="auth-form" onSubmit={authMode === 'login' ? handleLogin : handleSignup}>
-                            {authMode === 'signup' && (
-                                <input type="text" name="name" placeholder="Full Name" value={authForm.name} onChange={handleAuthInput} required />
-                            )}
-                            <input type="text" name="username" placeholder="Username" value={authForm.username} onChange={handleAuthInput} required />
-                            <input type="password" name="password" placeholder="Key Protocol (Password)" value={authForm.password} onChange={handleAuthInput} required />
-
-                            {authError && <p className="auth-err">{authError}</p>}
-
-                            <button type="submit" className="base-btn primary-btn-vibrant">
-                                {authMode === 'login' ? 'Establish Linkage' : 'Provision Account'}
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <div className="system-shell">
             <div className="slate-depth-backdrop"></div>
@@ -213,14 +131,13 @@ function App() {
 
             <header className="lane-header">
                 <div className="meta-bracket">
-                    <span className="id-node">B.P.S CORE v5.0</span>
-                    <span className="user-node">IDENTITY: {user.name}</span>
+                    <span className="id-node">PROTOCOL: BPS-V6-CORE</span>
+                    <span className="live-status">SYSTEM ONLINE</span>
                 </div>
                 <div className="nav-actions">
                     {view !== 'home' && (
                         <button className="hub-return-btn" onClick={() => setView('home')}>← Return to Hub</button>
                     )}
-                    <button className="logout-btn" onClick={handleLogout}>Terminate Session (Logout)</button>
                 </div>
             </header>
 
@@ -229,8 +146,8 @@ function App() {
                 {view === 'home' && (
                     <div className="home-hub-view">
                         <section className="hub-hero">
-                            <h1 className="hero-tagline-massive">Hey {user.name.split(' ')[0]}, what tasks wait for you today?</h1>
-                            <p className="hub-subtext">Session Active. Choose your temporal optimization strategy.</p>
+                            <h1 className="hero-tagline-massive">Welcome to B.P.S CORE.</h1>
+                            <p className="hub-subtext">PROACTIVE BURNOUT PREVENTION ACTIVE</p>
                         </section>
                         <div className="hub-blocks-grid">
                             <div className="hub-block" onClick={() => setView('daily')}>
@@ -249,7 +166,7 @@ function App() {
                     </div>
                 )}
 
-                {/* DAILY VIEW (RETAINED) */}
+                {/* DAILY VIEW */}
                 {view === 'daily' && (
                     <div className="input-vertical-stack">
                         <h1 className="hero-tagline-massive">Daily Optimization Hub</h1>
@@ -289,7 +206,7 @@ function App() {
                     </div>
                 )}
 
-                {/* WEEKLY VIEW (RETAINED) */}
+                {/* WEEKLY VIEW */}
                 {view === 'weekly' && (
                     <div className="weekly-strategy-view">
                         <h1 className="hero-tagline-massive">Weekly Strategy</h1>
@@ -319,7 +236,7 @@ function App() {
                     </div>
                 )}
 
-                {/* RESULTS VIEW (RETAINED) */}
+                {/* RESULTS VIEW */}
                 {view === 'results' && results && (
                     <div className="results-architecture">
                         <div className="trend-pod-card">
@@ -331,8 +248,10 @@ function App() {
                         <div className="results-grid">
                             <div className="risk-summary-stack">
                                 <div className="pod stat-pod">
-                                    <h3>Estimated Risk: <span style={{ color: getRiskColor(results.burnout_risk.level) }}>{results.burnout_risk.level} ({results.burnout_risk.score}%)</span></h3>
-                                    <div className="meter-rail"><div className="meter-glow" style={{ width: `${meterWidth}%`, background: getRiskColor(results.burnout_risk.level) }}></div></div>
+                                    <h3>Estimated Risk: <span style={{ color: getRiskColor(results.burnout_risk.level) }}>{results.burnout_risk.level} (Score: {results.burnout_risk.score}/10)</span></h3>
+                                    <div className="meter-rail">
+                                        <div className="meter-glow" style={{ width: `${results.burnout_risk.score * 10}%`, background: getRiskColor(results.burnout_risk.level) }}></div>
+                                    </div>
                                 </div>
                                 <div className="pod insight-pod" style={{ borderColor: getRiskColor(results.burnout_risk.level) }}>
                                     <h4>AI Optimization Narrative</h4><p>{results.burnout_risk.reason}</p>

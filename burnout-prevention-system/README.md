@@ -36,29 +36,49 @@ burnout-prevention-system/
 └── README.md
 ```
 
-## ⚙️ Setup Instructions
+## ⚙️ Setup & Execution Instructions
 
-### Backend Setup
-1. Navigate to the `backend` directory.
-2. Install dependencies:
+Follow these steps to get the project running on your local system.
+
+### 1. Prerequisites
+- **Python 3.10+**
+- **Node.js 18+**
+- **npm** (comes with Node.js)
+
+### 2. Backend Setup
+1. Open a terminal and navigate to the `backend` directory:
+   ```bash
+   cd backend
+   ```
+2. Create a virtual environment (recommended):
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
+3. Install dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-3. Start the Flask server:
+4. Start the Flask server:
    ```bash
    python app.py
    ```
+   *The server will run at `http://localhost:5000`.*
 
-### Frontend Setup
-1. Navigate to the `frontend` directory.
+### 3. Frontend Setup
+1. Open a **new** terminal and navigate to the `frontend` directory:
+   ```bash
+   cd frontend
+   ```
 2. Install dependencies:
    ```bash
    npm install
    ```
-3. Start the development server:
+3. Start the Vite development server:
    ```bash
    npm run dev
    ```
+   *The application will be available at `http://localhost:5173` (or the port shown in your terminal).*
 
 ## 🌐 Demo Deployment
 
