@@ -6,64 +6,56 @@ from sklearn.metrics import accuracy_score, classification_report
 import joblib
 import os
 
-def train_and_compare():
+def train_model():
     # Paths
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    SYNTHETIC_DATA = os.path.join(BASE_DIR, 'models', 'synthetic_burnout_data.csv')
-    REAL_DATA = os.path.join(BASE_DIR, 'data', 'cleaned_real_dataset.csv')
-    MODEL_PATH = os.path.join(BASE_DIR, 'models', 'burnout_model.pkl')
+    DATA_PATH = os.path.join(BASE_DIR, 'data', 'Master_Training_Data.csv')
+    MODEL_DIR = os.path.join(BASE_DIR, 'models')
+    MODEL_PATH = os.path.join(MODEL_DIR, 'burnout_model.pkl')
 
-    results = {}
+    if not os.path.exists(MODEL_DIR):
+        os.makedirs(MODEL_DIR)
 
-    # 1. Baseline: Train on Synthetic Data
-    if os.path.exists(SYNTHETIC_DATA):
-        print(f"--- Phase 1: Training Synthetic Baseline ---")
-        df_syn = pd.read_csv(SYNTHETIC_DATA)
-        # Note: Synthetic has meeting_density, after_hours_work, digital_support, wlb_efficacy
-        X = df_syn.drop('burnout_risk', axis=1)
-        y = df_syn['burnout_risk']
+    if os.path.exists(DATA_PATH):
+        print(f"--- Training Fresh Burnout Model ---")
+        df = pd.read_csv(DATA_PATH)
         
-        # Binary classification for comparison (synthetic had multiple classes, let's treat > 0 as risk)
-        y_binary = (y > 0).astype(int)
+        # Specified 5 normalized features
+        # 1. Hours_Worked_Per_Week
+        # 2. Access_to_Mental_Health_Resources
+        # 3. Work_Life_Balance_Rating
+        # 4. Social_Isolation_Rating
+        # 5. Sleep_Quality
         
-        X_train, X_test, y_train, y_test = train_test_split(X, y_binary, test_size=0.2, random_state=42)
-        model_syn = RandomForestClassifier(n_estimators=100, random_state=42)
-        model_syn.fit(X_train, y_train)
-        y_pred = model_syn.predict(X_test)
+        features = [
+            'Hours_Worked_Per_Week',
+            'Access_to_Mental_Health_Resources',
+            'Work_Life_Balance_Rating',
+            'Social_Isolation_Rating',
+            'Sleep_Quality'
+        ]
         
-        results['Synthetic'] = accuracy_score(y_test, y_pred)
-        print(f"Synthetic Accuracy: {results['Synthetic']:.4f}")
-    else:
-        print("Warning: Synthetic data not found for comparison.")
-
-    # 2. Real World: Train on Cleaned Real Dataset
-    if os.path.exists(REAL_DATA):
-        print(f"\n--- Phase 2: Training Real-World Model ---")
-        df_real = pd.read_csv(REAL_DATA)
-        # Real has: workload, social_support, wlb, BurnoutRisk
-        X = df_real[['workload', 'social_support', 'wlb']]
-        y = df_real['BurnoutRisk']
+        X = df[features]
+        y = df['Burnout_Risk']
         
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-        model_real = RandomForestClassifier(n_estimators=100, random_state=42)
-        model_real.fit(X_train, y_train)
-        y_pred = model_real.predict(X_test)
         
-        results['Real-World'] = accuracy_score(y_test, y_pred)
-        print(f"Real-World Accuracy: {results['Real-World']:.4f}")
-        print("\nReal-World Classification Report:")
+        print(f"Training on {len(X_train)} rows...")
+        model = RandomForestClassifier(n_estimators=100, random_state=42)
+        model.fit(X_train, y_train)
+        
+        y_pred = model.predict(X_test)
+        acc = accuracy_score(y_test, y_pred)
+        
+        print(f"Model Accuracy: {acc:.4f}")
+        print("\nClassification Report:")
         print(classification_report(y_test, y_pred))
 
-        # Save the real-world model
-        print(f"Saving real-world model to {MODEL_PATH}...")
-        joblib.dump(model_real, MODEL_PATH)
+        # Save the model
+        print(f"Saving model to {MODEL_PATH}...")
+        joblib.dump(model, MODEL_PATH)
     else:
-        print(f"Error: {REAL_DATA} not found. Run preprocess_real.py first.")
-
-    # 3. Final Comparison Summary
-    print("\n--- Final Comparison Summary ---")
-    for source, acc in results.items():
-        print(f"{source} Model Accuracy: {acc:.4f}")
+        print(f"Error: {DATA_PATH} not found. Run generate_master_data.py first.")
 
 if __name__ == "__main__":
-    train_and_compare()
+    train_model()

@@ -1,273 +1,506 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, BarChart, Bar, Cell, Tooltip } from 'recharts';
 import './App.css';
 
 /**
- * PROACTIVE BURNOUT PREVENTION SYSTEM (B.P.S) v5.0
+ * PROTOCOL 10.0: SMART RECOVERY ENGINE
  * 
  * CORE ARCHITECTURE:
- * - Hierarchical Temporal Routing (Home Hub)
- * - Logic-Guarded Analysis Engine
+ * - AI Buffer Injection & Smart Suggest Loop
+ * - Dynamic Overload Zone Highlighting
+ * - Trend Graph Synchronization
  */
 
-const BACKEND_URL = 'http://localhost:5000';
+const BACKEND_URL = 'http://127.0.0.1:5000';
 const headers = { 'Content-Type': 'application/json' };
 
-function App() {
-    // APP STATE
-    const [view, setView] = useState('home');
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+// --- SUB-COMPONENTS ---
 
-    // DASHBOARD DATA STATES
-    const [dailyTasks, setDailyTasks] = useState([
-        { id: 1, start: '09:00', end: '11:00', title: 'High-Intensity Project Focus' },
-        { id: 2, start: '11:15', end: '13:00', title: 'Client Strategic Alignment' },
-        { id: 3, start: '14:00', end: '15:30', title: 'Deep Workflow Execution' }
-    ]);
+const RiskMeter = ({ score, isCritical }) => {
+    const radius = 70;
+    const stroke = 12;
+    const normalizedRadius = radius - stroke * 2;
+    const circumference = normalizedRadius * 2 * Math.PI;
+    const strokeDashoffset = circumference - (score / 100) * circumference;
 
-    const [weeklyTasks, setWeeklyTasks] = useState([
-        { day: 'Monday', tasks: [{ id: 1, start: '09:00', end: '17:00', title: 'Core Dev' }] },
-        { day: 'Tuesday', tasks: [{ id: 2, start: '09:00', end: '17:00', title: 'Client Meetings' }] },
-        { day: 'Wednesday', tasks: [{ id: 3, start: '09:00', end: '17:00', title: 'Deep Work' }] },
-        { day: 'Thursday', tasks: [{ id: 4, start: '09:00', end: '17:00', title: 'Sprint Review' }] },
-        { day: 'Friday', tasks: [{ id: 5, start: '09:00', end: '17:00', title: 'Release Support' }] },
-        { day: 'Saturday', tasks: [] },
-        { day: 'Sunday', tasks: [] }
-    ]);
-
-    const [jdr, setJdr] = useState({ workload: 8, social_support: 50, wlb: 50 });
-    const [results, setResults] = useState(null);
-    const [statusIdx, setStatusIdx] = useState(0);
-    const [meterWidth, setMeterWidth] = useState(0);
-
-    const loadingStatuses = [
-        "Calibrating Temporal Density...",
-        "Executing Deterministic Logic...",
-        "Scaling Iterative Components...",
-        "Finalizing Optimization Map..."
-    ];
-
-    const config = {
-        workload: { min: 4, max: 14, step: 0.5, label: "Work Hours" },
-        social_support: { min: 0, max: 100, step: 1, label: "Support Level" },
-        wlb: { min: 0, max: 100, step: 1, label: "Life Balance" }
-    };
-
-    // --- CORE ENGINE SYNC ---
-    useEffect(() => {
-        if (loading) {
-            const i = setInterval(() => setStatusIdx(p => (p + 1) % loadingStatuses.length), 380);
-            return () => clearInterval(i);
-        }
-    }, [loading]);
-
-    useEffect(() => {
-        if (results && view === 'results') {
-            const t = setTimeout(() => setMeterWidth(results.burnout_risk.score), 200);
-            return () => clearTimeout(t);
-        } else setMeterWidth(0);
-    }, [results, view]);
-
-    // --- DASHBOARD ACTIONS ---
-    const handleJdrChange = (k, v) => setJdr(p => ({ ...p, [k]: parseFloat(v) }));
-    const handleDailyTaskChange = (id, f, v) => setDailyTasks(p => p.map(t => t.id === id ? { ...t, [f]: v } : t));
-    const addDailyTask = () => setDailyTasks([...dailyTasks, { id: Date.now(), start: '16:00', end: '17:00', title: '' }]);
-    const removeDailyTask = (id) => setDailyTasks(dailyTasks.filter(t => t.id !== id));
-
-    const handleWeeklyTaskChange = (dayIdx, taskId, f, v) => {
-        setWeeklyTasks(p => p.map((d, i) => i === dayIdx ? {
-            ...d, tasks: d.tasks.map(t => t.id === taskId ? { ...t, [f]: v } : t)
-        } : d));
-    };
-    const addWeeklyTask = (dayIdx) => {
-        setWeeklyTasks(p => p.map((d, i) => i === dayIdx ? {
-            ...d, tasks: [...d.tasks, { id: Date.now(), start: '09:00', end: '10:00', title: '' }]
-        } : d));
-    };
-
-    const handleRunEngine = async (mode = 'daily') => {
-        setLoading(true);
-        setError(null);
-        try {
-            const schedule = mode === 'daily' ? dailyTasks : weeklyTasks.flatMap(d => d.tasks);
-            const valid = schedule.filter(t => t.title.trim() && t.start && t.end);
-            if (valid.length === 0) throw new Error("Operational protocol requires at least one objective.");
-            const response = await axios.post(`${BACKEND_URL}/api/analyze`, {
-                schedule: valid,
-                workload: jdr.workload,
-                social_support: jdr.social_support,
-                wlb: jdr.wlb
-            }, { headers });
-            setTimeout(() => {
-                setResults(response.data);
-                setLoading(false);
-                setView('results');
-            }, 1000);
-        } catch (err) {
-            setError(err.response?.data?.error || err.message || "Engine Linkage Failed.");
-            setLoading(false);
-        }
-    };
-
-    const getRiskColor = (level) => {
-        if (level === 'High') return '#facc15';
-        if (level === 'Moderate') return '#eab308';
-        return '#60a5fa';
-    };
+    const color = isCritical ? 'var(--bold-yellow)' : (score > 70 ? '#ef4444' : (score > 40 ? 'var(--bold-yellow)' : '#818cf8'));
 
     return (
-        <div className="system-shell">
-            <div className="slate-depth-backdrop"></div>
+        <div className="risk-meter-container">
+            <svg height={radius * 2} width={radius * 2}>
+                <circle
+                    stroke="rgba(255,255,255,0.1)"
+                    fill="transparent"
+                    strokeWidth={stroke}
+                    r={normalizedRadius}
+                    cx={radius}
+                    cy={radius}
+                />
+                <circle
+                    stroke={color}
+                    fill="transparent"
+                    strokeDasharray={circumference + ' ' + circumference}
+                    style={{ strokeDashoffset, transition: 'stroke-dashoffset 0.5s ease-in-out, stroke 0.3s' }}
+                    strokeWidth={stroke}
+                    strokeLinecap="round"
+                    r={normalizedRadius}
+                    cx={radius}
+                    cy={radius}
+                />
+            </svg>
+            <div className="meter-content">
+                <span className="meter-label">{isCritical ? 'CRITICAL' : 'RISK'}</span>
+                <span className="meter-score" style={{ color }}>{score}%</span>
+            </div>
+            {isCritical && <div className="critical-overlay-glow"></div>}
+        </div>
+    );
+};
 
-            {loading && (
-                <div className="ai-processing-overlay">
-                    <div className="scanner-line"></div>
-                    <p className="scanner-tag">AI ANALYSIS ENGINE ACTIVE</p>
-                    <p className="scanner-step">{loadingStatuses[statusIdx]}</p>
+const CustomSlider = ({ label, min, max, value, onChange, onDragEnd, unit = "" }) => {
+    const percentage = ((value - min) / (max - min)) * 100;
+    
+    return (
+        <div className="custom-slider-unit">
+            <label>{label}</label>
+            <div className="slider-wrapper">
+                <div className="value-pill" style={{ left: `calc(${percentage}% + (${8 - percentage * 0.15}px))` }}>
+                    {value}{unit}
+                </div>
+                <input 
+                    type="range" 
+                    min={min} 
+                    max={max} 
+                    value={value} 
+                    onChange={(e) => onChange(parseInt(e.target.value))}
+                    onMouseUp={onDragEnd}
+                    onTouchEnd={onDragEnd}
+                    className="v10-range-input"
+                />
+                <div className="slider-track-fill" style={{ width: `${percentage}%` }}></div>
+            </div>
+        </div>
+    );
+};
+
+const ToggleCard = ({ label, active, onClick, size = "normal" }) => (
+    <div 
+        className={`glass-toggle-card ${active ? 'active' : ''} ${size}`} 
+        onClick={onClick}
+    >
+        <span className="card-label">{label}</span>
+        {active && <div className="card-dot"></div>}
+    </div>
+);
+
+function App() {
+    const [view, setView] = useState('home');
+    const [error, setError] = useState(null);
+    const [currentUser, setCurrentUser] = useState(localStorage.getItem('bps_user') || '');
+    const [notification, setNotification] = useState(null);
+    const [isOptimizing, setIsOptimizing] = useState(false);
+
+    // --- ANALYSIS STATE ---
+    const [stats, setStats] = useState({
+        hours_worked: 40,
+        mh_resources: 'No',
+        wlb_rating: 2,
+        isolation: 1,
+        sleep_quality: 'Average'
+    });
+
+    const [routine, setRoutine] = useState([
+        { id: 't1', start: '09:00', end: '11:00', type: 0, title: 'Deep Work' },
+        { id: 't2', start: '11:00', end: '11:30', type: 1, title: 'Tea/Coffee' },
+        { id: 't3', start: '11:30', end: '13:30', type: 0, title: 'Strategic Planning' }
+    ]);
+
+    const [results, setResults] = useState(null);
+
+    // --- REAL-TIME RISK LOGIC ---
+    const liveRisk = useMemo(() => {
+        const { hours_worked, sleep_quality, wlb_rating, isolation, mh_resources } = stats;
+        
+        if (hours_worked >= 50 && sleep_quality === 'Poor') {
+            return { score: 95, isCritical: true, level: 'High' };
+        }
+
+        let score = 0;
+        score += (hours_worked - 20) / 60 * 40;
+        score += (3 - wlb_rating) / 3 * 15;
+        score += isolation / 3 * 15;
+        if (sleep_quality === 'Poor') score += 20;
+        else if (sleep_quality === 'Average') score += 10;
+        if (mh_resources === 'No') score += 10;
+
+        score = Math.min(Math.round(score), 100);
+        let level = 'Healthy';
+        if (score >= 65) level = 'High';
+        else if (score >= 45) level = 'Moderate';
+
+        return { score, isCritical: score > 90, level };
+    }, [stats]);
+
+    // --- OVERLOAD SCANNER ---
+    const getDurationMins = (start, end) => {
+        const [sh, sm] = start.split(':').map(Number);
+        const [eh, em] = end.split(':').map(Number);
+        let dur = (eh * 60 + em) - (sh * 60 + sm);
+        if (dur < 0) dur += 24 * 60;
+        return dur;
+    };
+
+    const overloadedTasks = useMemo(() => {
+        // If system is healthy, don't flag overloads aggressively
+        if (liveRisk.level === 'Healthy') return new Set();
+        
+        const overloaded = new Set();
+        routine.forEach(t => {
+            if (t.type === 0 && getDurationMins(t.start, t.end) > 90) {
+                overloaded.add(t.id);
+            }
+        });
+        return overloaded;
+    }, [routine, liveRisk.level]);
+
+
+    // --- ACTIONS ---
+    const showNotification = (msg) => {
+        setNotification(msg);
+        setTimeout(() => setNotification(null), 4000);
+    };
+
+    const handleStatChange = (key, val) => setStats(p => ({ ...p, [key]: val }));
+
+    const handleLogin = (e) => {
+        e.preventDefault();
+        const user = e.target.username.value.trim();
+        if (user) {
+            localStorage.setItem('bps_user', user);
+            setCurrentUser(user);
+            setView('home');
+        }
+    };
+
+    const handleLogout = () => {
+        localStorage.removeItem('bps_user');
+        setCurrentUser('');
+        setView('login');
+    };
+
+    const runAnalysis = async () => {
+        try {
+            const payload = { 
+                user_id: currentUser, 
+                schedule: routine, 
+                ...stats 
+            };
+            const response = await axios.post(`${BACKEND_URL}/api/predict`, payload, { headers });
+            setResults(response.data);
+            if (response.data.optimized_routine) {
+                 setRoutine(response.data.optimized_routine);
+            }
+            if (response.data.optimization_triggered) {
+                showNotification('Antigravity AI: Routine Optimized for Burnout Prevention');
+            }
+        } catch (err) {
+            console.error("Prediction Sync Failure:", err);
+        }
+    };
+
+    const runOptimization = async () => {
+         setIsOptimizing(true);
+         try {
+            const payload = { 
+                user_id: currentUser, 
+                schedule: routine, 
+                optimize: true,
+                ...stats 
+            };
+            const response = await axios.post(`${BACKEND_URL}/api/predict`, payload, { headers });
+            
+            setTimeout(() => {
+                setResults(response.data);
+                if (response.data.optimized_routine) {
+                    setRoutine([...response.data.optimized_routine]);
+                }
+                setIsOptimizing(false);
+                showNotification('Antigravity AI: Routine Optimized for Burnout Prevention');
+            }, 800);
+            
+         } catch (err) {
+             console.error(err);
+             setIsOptimizing(false);
+         }
+    };
+
+    const addActivity = (typeCode) => {
+        const lastTask = routine[routine.length - 1];
+        const nextStart = lastTask ? lastTask.end : '09:00';
+        const [h, m] = nextStart.split(':').map(Number);
+        const endH = (h + 1).toString().padStart(2, '0');
+        const nextEnd = `${endH}:${m.toString().padStart(2, '0')}`;
+
+        setRoutine([...routine, {
+            id: `usr_${Date.now()}`,
+            start: nextStart,
+            end: nextEnd,
+            type: typeCode,
+            title: ''
+        }]);
+    };
+
+    const handleTaskUpdate = (id, field, val) => {
+        setRoutine(prev => {
+            const index = prev.findIndex(t => t.id === id);
+            if (index === -1) return prev;
+            const newTasks = [...prev];
+            newTasks[index] = { ...newTasks[index], [field]: val };
+            
+            // SEQUENTIAL CHAINING: End = Next Start
+            if (field === 'end' && index < newTasks.length - 1) {
+                newTasks[index + 1] = { ...newTasks[index + 1], start: val };
+            }
+            return newTasks;
+        });
+    };
+
+    // Calculate Routine Graph Data
+    const routineData = useMemo(() => {
+        return routine.map(t => {
+            let duration = getDurationMins(t.start, t.end);
+            return {
+                name: t.title || (t.type === 0 ? 'Work' : 'Break'),
+                duration: duration > 0 ? duration : 30,
+                type: t.type
+            };
+        });
+    }, [routine]);
+
+    useEffect(() => { if (!currentUser) setView('login'); }, [currentUser]);
+
+    // Initial load sync
+    useEffect(() => {
+        if (currentUser && view === 'home') {
+             runAnalysis();
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentUser]);
+
+
+    return (
+        <div className="v10-shell">
+            <div className="slate-blue-backdrop"></div>
+
+            {notification && (
+                <div className="ai-toast">
+                    {notification}
                 </div>
             )}
 
-            <header className="lane-header">
-                <div className="meta-bracket">
-                    <span className="id-node">PROTOCOL: BPS-V6-CORE</span>
-                    <span className="live-status">SYSTEM ONLINE</span>
+            <header className="v10-header">
+                <div className="system-stamp">
+                     <span className="brand">ANTIGRAVITY v10.0</span>
+                    <span className="status-node">NODE: {currentUser || 'PENDING'}</span>
                 </div>
-                <div className="nav-actions">
-                    {view !== 'home' && (
-                        <button className="hub-return-btn" onClick={() => setView('home')}>← Return to Hub</button>
-                    )}
-                </div>
+                {currentUser && <button className="v10-logout" onClick={handleLogout}>Terminate</button>}
             </header>
 
-            <main className="interaction-lane">
-                {/* HOME HUB */}
+            <main className="v10-main">
+                {view === 'login' && (
+                    <div className="v10-auth-screen">
+                        <section className="v10-card auth-card">
+                            <h1>Initialization</h1>
+                            <form className="v10-form" onSubmit={handleLogin}>
+                                <input name="username" type="text" placeholder="Identity..." required />
+                                <button type="submit" className="v10-btn yellow-btn">Activate</button>
+                            </form>
+                        </section>
+                    </div>
+                )}
+
                 {view === 'home' && (
-                    <div className="home-hub-view">
-                        <section className="hub-hero">
-                            <h1 className="hero-tagline-massive">Welcome to B.P.S CORE.</h1>
-                            <p className="hub-subtext">PROACTIVE BURNOUT PREVENTION ACTIVE</p>
+                    <div className="v10-home-view">
+                        <section className="v10-hero">
+                            <h1 className="bold-yellow-tagline">PROTOCOL 10.0: RIPPLE ENGINE ACTIVE.</h1>
+                            <p className="v10-subtitle">RECOVERY SYSTEM ACTIVE</p>
                         </section>
-                        <div className="hub-blocks-grid">
-                            <div className="hub-block" onClick={() => setView('daily')}>
-                                <div className="block-icon">⏳</div>
-                                <h2>Optimize Your Day</h2>
-                                <p>Fine-tune today's workflow with micro-level analysis.</p>
-                                <span className="block-action">Launch Daily Mode →</span>
+                        <div className="v10-hub-grid">
+                            <div className="v10-card hub-card glassmorphic" onClick={() => setView('analysis')}>
+                                <h2>Burnout Matrix</h2>
+                                <p>Interactive Immediate-Sync Interface.</p>
+                                <span className="action-link">Open Matrix →</span>
                             </div>
-                            <div className="hub-block" onClick={() => setView('weekly')}>
-                                <div className="block-icon">📅</div>
-                                <h2>Strategize Your Week</h2>
-                                <p>Map macro-level trends across the 7-day scale.</p>
-                                <span className="block-action">Launch Weekly Mode →</span>
+                            <div className="v10-card hub-card glassmorphic" onClick={() => setView('routine')}>
+                                <h2>Routine Chaining</h2>
+                                <p>Sequence Visualization Guard.</p>
+                                <span className="action-link">Sync Routine →</span>
                             </div>
                         </div>
                     </div>
                 )}
 
-                {/* DAILY VIEW */}
-                {view === 'daily' && (
-                    <div className="input-vertical-stack">
-                        <h1 className="hero-tagline-massive">Daily Optimization Hub</h1>
-                        <section className="context-metrics-card">
-                            <div className="card-top"><h3>Diagnostic Context</h3><p>JD-R Mapping</p></div>
-                            <div className="slider-grid">
-                                {Object.keys(jdr).map(key => (
-                                    <div key={key} className="control-unit">
-                                        <div className="unit-info"><span>{config[key].label}</span><span className="unit-val">{jdr[key]}</span></div>
-                                        <input className="human-range" type="range" min={config[key].min} max={config[key].max} step={config[key].step} value={jdr[key]} onChange={(e) => handleJdrChange(key, e.target.value)} />
+                {view === 'analysis' && (
+                    <div className="v10-analysis-view">
+                        <div className="analysis-header">
+                            <h1 className="bold-yellow-tagline small">Matrix Recovery</h1>
+                            <button className="back-btn-ghost" onClick={() => setView('home')}>← Status Hub</button>
+                        </div>
+
+                        <div className="matrix-layout">
+                            <div className="matrix-controls">
+                                <section className="v10-card control-section glass">
+                                    <h3>Temporal Inputs</h3>
+                                    <CustomSlider 
+                                        label="System Load (Hours/Week)" 
+                                        min={20} max={80} 
+                                        value={stats.hours_worked} 
+                                        onChange={(v) => handleStatChange('hours_worked', v)}
+                                        onDragEnd={runAnalysis}
+                                        unit="h"
+                                    />
+                                    <CustomSlider 
+                                        label="Balance Rating" 
+                                        min={0} max={3} 
+                                        value={stats.wlb_rating} 
+                                        onChange={(v) => handleStatChange('wlb_rating', v)}
+                                        onDragEnd={runAnalysis}
+                                    />
+                                    <CustomSlider 
+                                        label="Isolation Factor" 
+                                        min={0} max={3} 
+                                        value={stats.isolation} 
+                                        onChange={(v) => handleStatChange('isolation', v)}
+                                        onDragEnd={runAnalysis}
+                                    />
+                                </section>
+
+                                <section className="v10-card control-section glass">
+                                    <h3>Resource Toggles</h3>
+                                    <div className="toggle-group-label">Mental Health Resources</div>
+                                    <div className="toggle-row">
+                                        <ToggleCard 
+                                            label="Insecure" 
+                                            active={stats.mh_resources === 'No'} 
+                                            onClick={() => { handleStatChange('mh_resources', 'No'); runAnalysis(); }}
+                                            size="wide"
+                                        />
+                                        <ToggleCard 
+                                            label="Secure" 
+                                            active={stats.mh_resources === 'Yes'} 
+                                            onClick={() => { handleStatChange('mh_resources', 'Yes'); runAnalysis(); }}
+                                            size="wide"
+                                        />
                                     </div>
-                                ))}
+
+                                    <div className="toggle-group-label" style={{ marginTop: '2rem' }}>Sleep Quality</div>
+                                    <div className="toggle-column">
+                                        {['Poor', 'Average', 'Good'].map(q => (
+                                            <ToggleCard 
+                                                key={q}
+                                                label={q} 
+                                                active={stats.sleep_quality === q} 
+                                                onClick={() => { handleStatChange('sleep_quality', q); runAnalysis(); }}
+                                                size="vertical"
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
                             </div>
-                        </section>
-                        <section className="protocol-container">
-                            <div className="protocol-header"><h2>Daily Routine Protocol</h2><span className="data-type">MICRO LOGGING</span></div>
-                            <div className="task-scroll-viewport">
-                                {dailyTasks.map(t => (
-                                    <div key={t.id} className="task-row">
-                                        <div className="time-group">
-                                            <input type="time" value={t.start} onChange={e => handleDailyTaskChange(t.id, 'start', e.target.value)} />
-                                            <span>≫</span>
-                                            <input type="time" value={t.end} onChange={e => handleDailyTaskChange(t.id, 'end', e.target.value)} />
+
+                            <div className="matrix-visualizer">
+                                <div className="v10-card visualizer-card glass">
+                                    <h3>Real-Time Forecast</h3>
+                                    <RiskMeter score={results?.burnout_risk?.score || liveRisk.score} isCritical={results?.burnout_risk?.score >= 90 || liveRisk.isCritical} />
+                                    {(results?.burnout_risk?.score >= 90 || liveRisk.isCritical) && (
+                                        <div className="critical-warning">
+                                            <span className="warning-text">CRITICAL OVERLOAD</span>
+                                            <p>Protocol 10.0 Fallback Guard Active.</p>
                                         </div>
-                                        <input className="task-title-field" type="text" placeholder="Objective..." value={t.title} onChange={e => handleDailyTaskChange(t.id, 'title', e.target.value)} />
-                                        <button className="del-btn" onClick={() => removeDailyTask(t.id)}>×</button>
-                                    </div>
-                                ))}
-                            </div>
-                            <footer className="hub-actions">
-                                <div className="btn-group">
-                                    <button className="base-btn ghost-btn" onClick={addDailyTask}>+ Append Row</button>
-                                    <button className="base-btn primary-btn-vibrant" onClick={() => handleRunEngine('daily')}>Execute Analysis Engine</button>
+                                    )}
+                                    <button className="v10-btn yellow-btn massive" style={{ marginTop: '3rem' }} onClick={() => setView('routine')}>
+                                        Sync Routine →
+                                    </button>
                                 </div>
-                            </footer>
-                        </section>
-                    </div>
-                )}
-
-                {/* WEEKLY VIEW */}
-                {view === 'weekly' && (
-                    <div className="weekly-strategy-view">
-                        <h1 className="hero-tagline-massive">Weekly Strategy</h1>
-                        <section className="weekly-grid-container">
-                            <div className="weekly-grid">
-                                {weeklyTasks.map((day, dIdx) => (
-                                    <div key={day.day} className="day-column">
-                                        <h3>{day.day}</h3>
-                                        <div className="day-tasks">
-                                            {day.tasks.map(t => (
-                                                <div key={t.id} className="weekly-task-pill">
-                                                    <input type="text" value={t.title} placeholder="Task" onChange={e => handleWeeklyTaskChange(dIdx, t.id, 'title', e.target.value)} />
-                                                    <div className="pill-times">
-                                                        <input type="time" value={t.start} onChange={e => handleWeeklyTaskChange(dIdx, t.id, 'start', e.target.value)} /><input type="time" value={t.end} onChange={e => handleWeeklyTaskChange(dIdx, t.id, 'end', e.target.value)} />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                            <button className="add-pill-btn" onClick={() => addWeeklyTask(dIdx)}>+ Add</button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </section>
-                        <footer className="weekly-footer">
-                            <button className="base-btn primary-btn-vibrant" onClick={() => handleRunEngine('weekly')}>Run Weekly Analysis</button>
-                        </footer>
-                    </div>
-                )}
-
-                {/* RESULTS VIEW */}
-                {view === 'results' && results && (
-                    <div className="results-architecture">
-                        <div className="trend-pod-card">
-                            <h3>Temporal Burnout Forecast</h3>
-                            <div className="chart-viewport">
-                                <ResponsiveContainer width="100%" height={260}><AreaChart data={results.burnout_risk.trend}><defs><linearGradient id="colorRisk" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#facc15" stopOpacity={0.4} /><stop offset="95%" stopColor="#facc15" stopOpacity={0} /></linearGradient></defs><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} /><XAxis dataKey="time" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} /><Area type="monotone" dataKey="risk" stroke="#facc15" strokeWidth={3} fillOpacity={1} fill="url(#colorRisk)" /></AreaChart></ResponsiveContainer>
                             </div>
                         </div>
-                        <div className="results-grid">
-                            <div className="risk-summary-stack">
-                                <div className="pod stat-pod">
-                                    <h3>Estimated Risk: <span style={{ color: getRiskColor(results.burnout_risk.level) }}>{results.burnout_risk.level} (Score: {results.burnout_risk.score}/10)</span></h3>
-                                    <div className="meter-rail">
-                                        <div className="meter-glow" style={{ width: `${results.burnout_risk.score * 10}%`, background: getRiskColor(results.burnout_risk.level) }}></div>
+                    </div>
+                )}
+
+                {view === 'routine' && (
+                    <div className="v10-routine-view">
+                        <div className="analysis-header">
+                            <h1 className="bold-yellow-tagline small">Routine Chaining</h1>
+                            <button className="back-btn-ghost" onClick={() => setView('analysis')}>← Matrix</button>
+                        </div>
+                        
+                        <div className="routine-layout">
+                            <section className="v10-card routine-card glass">
+                                <div className="routine-header">
+                                    <h3>Temporal Sequence</h3>
+                                    <div className="add-group">
+                                        <button className="add-btn work" onClick={() => addActivity(0)}>+ WORK</button>
+                                        <button className="add-btn break" onClick={() => addActivity(1)}>+ BREAK</button>
                                     </div>
                                 </div>
-                                <div className="pod insight-pod" style={{ borderColor: getRiskColor(results.burnout_risk.level) }}>
-                                    <h4>AI Optimization Narrative</h4><p>{results.burnout_risk.reason}</p>
-                                </div>
-                            </div>
-                            <div className="pod log-pod">
-                                <h3>Optimized Schedule Log</h3>
-                                <div className="log-scroll-area">
-                                    {results.modified.map((item, i) => (
-                                        <div key={i} className={`log-row ${item.type === 'prevention' ? 'prevention-active' : ''}`}>
-                                            <span className="item-time">{item.start} - {item.end}</span>
-                                            <div className="item-details"><span className="item-title">{item.title}</span>{item.type === 'prevention' && <span className="ai-badge">AI EXERCISE</span>}</div>
+                                <div className="chain-list">
+                                    {routine.map((t) => (
+                                        <div key={t.id} className={`chain-item ${t.type === 0 ? 'work-item' : 'break-item'} glass ${overloadedTasks.has(t.id) ? 'overload-zone' : ''} ${t.is_injected ? 'injected-break' : ''}`}>
+                                            <input type="time" value={t.start} readOnly className="time-readonly" />
+                                            <span className="arrow">≫</span>
+                                            <input type="time" value={t.end} onChange={(e) => handleTaskUpdate(t.id, 'end', e.target.value)} />
+                                            <input type="text" placeholder="..." value={t.title} onChange={(e) => handleTaskUpdate(t.id, 'title', e.target.value)} className="title-field" />
+                                            <button className="row-del" onClick={() => setRoutine(routine.filter(item => item.id !== t.id))}>×</button>
                                         </div>
                                     ))}
                                 </div>
-                            </div>
+                                <button className="v10-btn theme-btn massive" onClick={runOptimization} disabled={isOptimizing}>
+                                    {isOptimizing ? <span className="btn-spinner"></span> : 'Smart Suggest (4:1 Ratio)'}
+                                </button>
+                            </section>
+
+                            <section className="v10-card graph-card glass">
+                                <h3>Sequence Visualization</h3>
+                                <div className="routine-graph-container">
+                                    <ResponsiveContainer width="100%" height={300}>
+                                        <BarChart data={routineData} layout="vertical">
+                                            <XAxis type="number" hide />
+                                            <YAxis dataKey="name" type="category" stroke="#94a3b8" fontSize={12} width={100} />
+                                            <Tooltip cursor={{ fill: 'transparent' }} content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    return (
+                                                        <div className="custom-tooltip glass">
+                                                            <p>{payload[0].payload.name}</p>
+                                                            <p>{payload[0].value} mins</p>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }} />
+                                            <Bar dataKey="duration" radius={[0, 4, 4, 0]}>
+                                                {routineData.map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={entry.type === 0 ? '#818cf8' : '#facc15'} />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                                <p className="graph-hint">Blue: Work // Yellow: Break</p>
+                                
+                                {results && results.burnout_risk && (
+                                     <div className="results-graph-mini" style={{marginTop: '2rem'}}>
+                                          <h4 style={{fontSize: '0.8rem', opacity: 0.6, marginBottom: '1rem', textTransform: 'uppercase'}}>Trend Graph Sync</h4>
+                                          <ResponsiveContainer width="100%" height={120}>
+                                              <AreaChart data={results.burnout_risk.trend}>
+                                                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                                                  <XAxis dataKey="time" stroke="#94a3b8" fontSize={10} />
+                                                  <Area type="monotone" dataKey="risk" stroke="var(--bold-yellow)" fill="var(--yellow-glow)" />
+                                              </AreaChart>
+                                          </ResponsiveContainer>
+                                     </div>
+                                )}
+                            </section>
                         </div>
                     </div>
                 )}
@@ -277,5 +510,3 @@ function App() {
 }
 
 export default App;
-
-
